@@ -23,7 +23,9 @@ apt install -y lightdm xterm
 echo "[2/9] Installing web-greeter..."
 if ! command -v web-greeter &> /dev/null; then
   TMPDIR=$(mktemp -d)
+  chmod 755 "$TMPDIR"
   wget -q -O "$TMPDIR/web-greeter.deb" https://github.com/JezerM/web-greeter/releases/download/3.4.1/web-greeter-3.4.1-ubuntu.deb
+  chmod 644 "$TMPDIR/web-greeter.deb"
   apt install -y "$TMPDIR/web-greeter.deb"
   rm -rf "$TMPDIR"
 else
@@ -53,6 +55,7 @@ cp "$SCRIPT_DIR/config/50-matrix.conf" /etc/lightdm/lightdm.conf.d/50-matrix.con
 
 # 7. Install terminal session
 echo "[7/9] Installing terminal session..."
+mkdir -p /usr/share/xsessions
 cp "$SCRIPT_DIR/config/terminal.desktop" /usr/share/xsessions/terminal.desktop
 
 # 8. Prevent suspend and screen blanking
