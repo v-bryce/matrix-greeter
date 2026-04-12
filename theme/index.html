@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrix Greeter</title>
+  <style>
+    /* No external fonts - greeter has no network access */
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      overflow: hidden;
+      font-family: 'Courier New', 'DejaVu Sans Mono', monospace;
+      color: #00cc33;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    canvas#matrix {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .login-container {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(0, 204, 51, 0.2);
+      border-radius: 4px;
+      padding: 48px 56px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 60px rgba(0, 204, 51, 0.08), inset 0 0 30px rgba(0, 204, 51, 0.03);
+      min-width: 360px;
+      animation: fadeIn 1.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translate(-50%, -48%); }
+      to   { opacity: 1; transform: translate(-50%, -50%); }
+    }
+
+    .hostname {
+      font-size: 13px;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: rgba(0, 204, 51, 0.85);
+      text-shadow: 0 0 12px rgba(0, 204, 51, 0.4);
+      margin-bottom: 32px;
+    }
+
+    .user-select {
+      margin-bottom: 24px;
+    }
+
+    .user-select select {
+      background: rgba(0, 204, 51, 0.05);
+      color: #00cc33;
+      border: 1px solid rgba(0, 204, 51, 0.25);
+      border-radius: 2px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      width: 100%;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .user-select select:focus {
+      border-color: #00cc33;
+      box-shadow: 0 0 12px rgba(0, 204, 51, 0.15);
+    }
+
+    .user-select select option {
+      background: #0a0a0a;
+      color: #00cc33;
+    }
+
+    .password-field {
+      position: relative;
+      margin-bottom: 24px;
+    }
+
+    .password-field input {
+      background: rgba(0, 204, 51, 0.05);
+      color: #00cc33;
+      border: 1px solid rgba(0, 204, 51, 0.25);
+      border-radius: 2px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 15px;
+      width: 100%;
+      outline: none;
+      caret-color: #00cc33;
+    }
+
+    .password-field input:focus {
+      border-color: #00cc33;
+      box-shadow: 0 0 12px rgba(0, 204, 51, 0.15);
+    }
+
+    .password-field input::placeholder {
+      color: rgba(0, 204, 51, 0.25);
+    }
+
+    button.login-btn {
+      background: rgba(0, 204, 51, 0.1);
+      color: #00cc33;
+      border: 1px solid rgba(0, 204, 51, 0.35);
+      border-radius: 2px;
+      padding: 10px 40px;
+      font-family: inherit;
+      font-size: 14px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      pointer-events: auto;
+      position: relative;
+      z-index: 100;
+      transition: all 0.2s;
+    }
+
+    button.login-btn:hover {
+      background: rgba(0, 204, 51, 0.2);
+      box-shadow: 0 0 20px rgba(0, 204, 51, 0.15);
+    }
+
+    .error-msg {
+      color: #ff3333;
+      font-size: 12px;
+      margin-top: 16px;
+      min-height: 18px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .error-msg.visible {
+      opacity: 1;
+    }
+
+    .session-select {
+      margin-top: 20px;
+      font-size: 11px;
+      color: rgba(0, 204, 51, 0.3);
+    }
+
+    .session-select select {
+      background: transparent;
+      color: rgba(0, 204, 51, 0.4);
+      border: 1px solid rgba(0, 204, 51, 0.1);
+      border-radius: 2px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      margin-left: 6px;
+    }
+
+    .clock {
+      position: fixed;
+      bottom: 24px;
+      right: 32px;
+      z-index: 10;
+      font-size: 13px;
+      color: rgba(0, 204, 51, 0.3);
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix"></canvas>
+
+  <div class="login-container">
+    <div class="hostname" id="hostname">ГРАНИЦА</div>
+
+    <div class="user-select">
+      <select id="user-dropdown" tabindex="1"></select>
+    </div>
+
+    <div class="password-field">
+      <input type="password" id="password" placeholder="пароль" tabindex="2" autofocus lang="en" xml:lang="en" spellcheck="false">
+    </div>
+
+    <button class="login-btn" id="login-btn" tabindex="3">Войти</button>
+
+    <div class="error-msg" id="error-msg">Ошибка аутентификации</div>
+
+    <div class="session-select">
+      сессия <select id="session-dropdown"></select>
+    </div>
+  </div>
+
+  <div class="clock" id="clock"></div>
+  <div style="position:fixed;bottom:24px;left:32px;z-index:10;font-size:11px;color:rgba(0,204,51,0.2);letter-spacing:1px;">v5.0</div>
+
+  <script>
+    // ─── Matrix rain ──────────────────────────────────────────
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ─── Linux kernel source (fragments from init/main.c, kernel/sched/core.c, etc.) ───
+    const kernelSrc = [
+      '#include \x3Clinux/kernel.h\x3E',
+      '#include \x3Clinux/sched.h\x3E',
+      '#include \x3Clinux/init.h\x3E',
+      '#include \x3Clinux/module.h\x3E',
+      '#include \x3Clinux/fs.h\x3E',
+      '#include \x3Clinux/mm.h\x3E',
+      '#include \x3Clinux/slab.h\x3E',
+      '#include \x3Clinux/types.h\x3E',
+      '#include \x3Clinux/spinlock.h\x3E',
+      '#include \x3Casm/uaccess.h\x3E',
+      '',
+      'asmlinkage __visible void __init start_kernel(void)',
+      '{',
+      '    char *command_line;',
+      '    char *after_dashes;',
+      '',
+      '    set_task_stack_end_magic(&init_task);',
+      '    smp_setup_processor_id();',
+      '    debug_objects_early_init();',
+      '    cgroup_init_early();',
+      '',
+      '    local_irq_disable();',
+      '    early_boot_irqs_disabled = true;',
+      '',
+      '    boot_cpu_init();',
+      '    page_address_init();',
+      '    pr_notice("%s", linux_banner);',
+      '    setup_arch(&command_line);',
+      '    mm_core_init();',
+      '    poking_init();',
+      '    setup_command_line(command_line);',
+      '    setup_nr_cpu_ids();',
+      '    setup_per_cpu_areas();',
+      '    smp_prepare_boot_cpu();',
+      '    boot_cpu_hotplug_init();',
+      '    build_all_zonelists(NULL);',
+      '    page_alloc_init();',
+      '',
+      '    pr_notice("Kernel command line: %s\\n", boot_command_line);',
+      '    parse_early_param();',
+      '    after_dashes = parse_args("Booting kernel",',
+      '        static_command_line, __start___param,',
+      '        __stop___param - __start___param,',
+      '        -1, -1, NULL, &unknown_bootoption);',
+      '',
+      '    jump_label_init();',
+      '    setup_log_buf(0);',
+      '    vfs_caches_init_early();',
+      '    sort_main_extable();',
+      '    trap_init();',
+      '    mm_init();',
+      '    ftrace_init();',
+      '    early_trace_init();',
+      '    sched_init();',
+      '    radix_tree_init();',
+      '    workqueue_init_early();',
+      '    rcu_init();',
+      '    init_IRQ();',
+      '    tick_init();',
+      '    init_timers();',
+      '    srcu_init();',
+      '    hrtimers_init();',
+      '    softirq_init();',
+      '    timekeeping_init();',
+      '    time_init();',
+      '    random_init();',
+      '    kfence_init();',
+      '    boot_init_stack_canary();',
+      '    perf_event_init();',
+      '    profile_init();',
+      '    call_function_init();',
+      '    early_boot_irqs_disabled = false;',
+      '    local_irq_enable();',
+      '    kmem_cache_init_late();',
+      '    console_init();',
+      '    lockdep_init();',
+      '    locking_selftest();',
+      '    mem_encrypt_init();',
+      '',
+      '#ifdef CONFIG_BLK_DEV_INITRD',
+      '    if (initrd_start && !initrd_below_start_ok &&',
+      '        page_to_pfn(virt_to_page((void *)initrd_start)) \x3C min_low_pfn) {',
+      '        pr_crit("initrd overwritten -- disabling it.\\n");',
+      '        initrd_start = 0;',
+      '    }',
+      '#endif',
+      '',
+      '    setup_per_cpu_pageset();',
+      '    numa_policy_init();',
+      '    acpi_early_init();',
+      '    thread_stack_cache_init();',
+      '    cred_init();',
+      '    fork_init();',
+      '    proc_caches_init();',
+      '    uts_ns_init();',
+      '    key_init();',
+      '    security_init();',
+      '    dbg_late_init();',
+      '    net_ns_init();',
+      '    vfs_caches_init();',
+      '    pagecache_init();',
+      '    signals_init();',
+      '    seq_file_init();',
+      '    proc_root_init();',
+      '    nsfs_init();',
+      '    pidfd_init();',
+      '    cpuset_init();',
+      '    cgroup_init();',
+      '    taskstats_init_early();',
+      '    delayacct_init();',
+      '    poking_init();',
+      '    check_bugs();',
+      '    acpi_subsystem_init();',
+      '    arch_post_acpi_subsys_init();',
+      '    kcsan_init();',
+      '    arch_call_rest_init();',
+      '}',
+      '',
+      'struct task_struct {',
+      '    unsigned int            __state;',
+      '    void                    *stack;',
+      '    refcount_t              usage;',
+      '    unsigned int            flags;',
+      '    unsigned int            ptrace;',
+      '    int                     on_cpu;',
+      '    struct __call_single_node wake_entry;',
+      '    unsigned int            wakee_flips;',
+      '    unsigned long           wakee_flip_decay_ts;',
+      '    struct task_struct      *last_wakee;',
+      '    int                     recent_used_cpu;',
+      '    int                     wake_cpu;',
+      '    int                     on_rq;',
+      '    int                     prio;',
+      '    int                     static_prio;',
+      '    int                     normal_prio;',
+      '    unsigned int            rt_priority;',
+      '    struct sched_entity     se;',
+      '    struct sched_rt_entity  rt;',
+      '    struct sched_dl_entity  dl;',
+      '    const struct sched_class *sched_class;',
+      '    struct mm_struct        *mm;',
+      '    struct mm_struct        *active_mm;',
+      '    pid_t                   pid;',
+      '    pid_t                   tgid;',
+      '    struct task_struct __rcu *real_parent;',
+      '    struct task_struct __rcu *parent;',
+      '    struct list_head        children;',
+      '    struct list_head        sibling;',
+      '    struct task_struct      *group_leader;',
+      '    u64                     utime;',
+      '    u64                     stime;',
+      '    u64                     gtime;',
+      '    struct prev_cputime     prev_cputime;',
+      '    unsigned long           nvcsw;',
+      '    unsigned long           nivcsw;',
+      '    u64                     start_time;',
+      '    u64                     start_boottime;',
+      '    unsigned long           min_flt;',
+      '    unsigned long           maj_flt;',
+      '    char                    comm[TASK_COMM_LEN];',
+      '    struct fs_struct        *fs;',
+      '    struct files_struct     *files;',
+      '    struct signal_struct    *signal;',
+      '    struct sighand_struct __rcu *sighand;',
+      '    spinlock_t              alloc_lock;',
+      '};',
+      '',
+      'static void __sched notrace __schedule(unsigned int sched_mode)',
+      '{',
+      '    struct task_struct *prev, *next;',
+      '    unsigned long *switch_count;',
+      '    unsigned long prev_state;',
+      '    struct rq_flags rf;',
+      '    struct rq *rq;',
+      '    int cpu;',
+      '',
+      '    cpu = smp_processor_id();',
+      '    rq = cpu_rq(cpu);',
+      '    prev = rq-\x3Ecurr;',
+      '',
+      '    schedule_debug(prev, !!sched_mode);',
+      '    if (sched_feat(HRTICK) || sched_feat(HRTICK_DL))',
+      '        hrtick_clear(rq);',
+      '',
+      '    local_irq_disable();',
+      '    rcu_note_context_switch(!!sched_mode);',
+      '    rq_lock(rq, &rf);',
+      '    update_rq_clock(rq);',
+      '',
+      '    switch_count = &prev-\x3Enivcsw;',
+      '    prev_state = READ_ONCE(prev-\x3E__state);',
+      '    if (!(sched_mode & SM_MASK_PREEMPT) && prev_state) {',
+      '        if (signal_pending_state(prev_state, prev)) {',
+      '            WRITE_ONCE(prev-\x3E__state, TASK_RUNNING);',
+      '        } else {',
+      '            prev-\x3Esched_contributes_to_load =',
+      '                (prev_state & TASK_UNINTERRUPTIBLE) &&',
+      '                !(prev_state & TASK_NOLOAD) &&',
+      '                !(prev-\x3Eflags & PF_FROZEN);',
+      '            deactivate_task(rq, prev, DEQUEUE_SLEEP | DEQUEUE_NOCLOCK);',
+      '            if (prev-\x3Ein_iowait) {',
+      '                atomic_inc(&rq-\x3Enr_iowait);',
+      '                delayacct_blkio_start();',
+      '            }',
+      '        }',
+      '        switch_count = &prev-\x3Envcsw;',
+      '    }',
+      '',
+      '    next = pick_next_task(rq, prev, &rf);',
+      '    clear_tsk_need_resched(prev);',
+      '    clear_preempt_need_resched();',
+      '',
+      '    if (likely(prev != next)) {',
+      '        rq-\x3Enr_switches++;',
+      '        RCU_INIT_POINTER(rq-\x3Ecurr, next);',
+      '        ++*switch_count;',
+      '        migrate_disable_switch(rq, prev);',
+      '        psi_sched_switch(prev, next, !task_on_rq_queued(prev));',
+      '        trace_sched_switch(sched_mode & SM_MASK_PREEMPT, prev, next, prev_state);',
+      '        rq = context_switch(rq, prev, next, &rf);',
+      '    } else {',
+      '        rq-\x3Eclock_update_flags &= ~(RQCF_ACT_SKIP|RQCF_REQ_SKIP);',
+      '        rq_unpin_lock(rq, &rf);',
+      '        __balance_callbacks(rq);',
+      '        raw_spin_rq_unlock_irq(rq);',
+      '    }',
+      '}',
+    ].join('\n');
+
+    const fontSize = 13;
+    let columns, drops, offsets;
+
+    function initDrops() {
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array.from({ length: columns }, function() { return Math.random() * -80; });
+      offsets = Array.from({ length: columns }, function() { return Math.floor(Math.random() * kernelSrc.length); });
+    }
+    initDrops();
+    window.addEventListener('resize', initDrops);
+
+    let lastFrame = 0;
+    const frameInterval = 55;
+
+    function drawMatrix(timestamp) {
+      requestAnimationFrame(drawMatrix);
+      if (timestamp - lastFrame < frameInterval) return;
+      lastFrame = timestamp;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = fontSize + 'px monospace';
+
+      for (let i = 0; i < columns; i++) {
+        const idx = offsets[i] % kernelSrc.length;
+        const char = kernelSrc[idx] || ' ';
+        offsets[i]++;
+
+        const x = i * fontSize;
+        const y = drops[i] * fontSize;
+
+        // bright head
+        ctx.fillStyle = '#77dd88';
+        ctx.fillText(char, x, y);
+
+        // dimmer trail
+        const prevIdx = (idx - 1 + kernelSrc.length) % kernelSrc.length;
+        ctx.fillStyle = 'rgba(0, 204, 51, 0.6)';
+        ctx.fillText(kernelSrc[prevIdx] || ' ', x, y - fontSize);
+
+        if (y > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+          offsets[i] = Math.floor(Math.random() * kernelSrc.length);
+        }
+        drops[i]++;
+      }
+    }
+    requestAnimationFrame(drawMatrix);
+
+    // ─── Clock ────────────────────────────────────────────────
+    function updateClock() {
+      const now = new Date();
+      const h = String(now.getHours()).padStart(2, '0');
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const s = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('clock').textContent = h + ':' + m + ':' + s;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ─── LightDM integration ─────────────────────────────────
+    // When running outside LightDM (e.g. in a browser for testing),
+    // we stub the lightdm object so nothing crashes.
+    function isLightDMReady() { return typeof lightdm !== 'undefined'; }
+
+    function populateUsers() {
+      const dropdown = document.getElementById('user-dropdown');
+      if (isLightDMReady() && lightdm.users) {
+        lightdm.users.forEach(function(user) {
+          const opt = document.createElement('option');
+          opt.value = user.username;
+          opt.textContent = user.display_name || user.username;
+          dropdown.appendChild(opt);
+        });
+      } else {
+        const opt = document.createElement('option');
+        opt.value = 'user';
+        opt.textContent = 'пользователь';
+        dropdown.appendChild(opt);
+      }
+    }
+
+    function populateSessions() {
+      const dropdown = document.getElementById('session-dropdown');
+      if (isLightDMReady() && lightdm.sessions) {
+        lightdm.sessions.forEach(function(session) {
+          const opt = document.createElement('option');
+          opt.value = session.key;
+          opt.textContent = session.name;
+          if (lightdm.default_session && session.key === lightdm.default_session.key) {
+            opt.selected = true;
+          }
+          dropdown.appendChild(opt);
+        });
+      } else {
+        const opt = document.createElement('option');
+        opt.value = 'ubuntu';
+        opt.textContent = 'Ubuntu';
+        dropdown.appendChild(opt);
+      }
+    }
+
+    function setHostname() {
+      // Keep Cyrillic hostname — don't override from LightDM
+    }
+
+    // ─── Authentication ──────────────────────────────────────
+    var pendingPassword = '';
+    var awaitingResponse = false;
+
+    function doLogin() {
+      try {
+        var user = document.getElementById('user-dropdown').value;
+        pendingPassword = document.getElementById('password').value;
+        var errorEl = document.getElementById('error-msg');
+        errorEl.classList.remove('visible');
+
+        if (isLightDMReady()) {
+          if (typeof lightdm.cancel_authentication === 'function') {
+            try { lightdm.cancel_authentication(); } catch(e) {}
+          }
+          awaitingResponse = true;
+          lightdm.authenticate(user);
+        }
+      } catch(err) {}
+    }
+
+    // web-greeter 3.x uses window.* globals as callbacks
+    window.authentication_complete = function() {
+      awaitingResponse = false;
+      if (!isLightDMReady()) return;
+      if (lightdm.is_authenticated) {
+        var session = document.getElementById('session-dropdown').value;
+        lightdm.start_session(session);
+      } else {
+        var errorEl = document.getElementById('error-msg');
+        errorEl.classList.add('visible');
+        document.getElementById('password').value = '';
+        document.getElementById('password').focus();
+        setTimeout(function() { errorEl.classList.remove('visible'); }, 3000);
+      }
+    };
+
+    window.show_prompt = function(text, type) {
+      if (!isLightDMReady() || !awaitingResponse) return;
+      awaitingResponse = false;
+      lightdm.respond(pendingPassword);
+    };
+
+    window.show_message = function(text, type) {
+      var errorEl = document.getElementById('error-msg');
+      errorEl.textContent = text;
+      errorEl.classList.add('visible');
+    };
+
+    // ─── Event listeners ─────────────────────────────────────
+    document.getElementById('login-btn').addEventListener('click', doLogin);
+    document.getElementById('password').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') doLogin();
+    });
+
+    // ─── Init (wait for lightdm to be injected) ──────────────
+    var greeterInitialized = false;
+    function initGreeter() {
+      if (greeterInitialized) return;
+      if (typeof lightdm !== 'undefined') {
+        greeterInitialized = true;
+        populateUsers();
+        populateSessions();
+        setHostname();
+
+        // Connect signals so callbacks actually fire
+        lightdm.show_prompt.connect(window.show_prompt);
+        lightdm.authentication_complete.connect(window.authentication_complete);
+        lightdm.show_message.connect(window.show_message);
+
+      } else {
+        setTimeout(initGreeter, 100);
+      }
+    }
+
+    // Try multiple hooks — different web-greeter versions use different signals
+    if (document.readyState === 'complete') {
+      initGreeter();
+    } else {
+      window.addEventListener('load', initGreeter);
+    }
+    // Also poll as fallback
+    setTimeout(initGreeter, 500);
+    setTimeout(initGreeter, 1000);
+    setTimeout(initGreeter, 2000);
+  </script>
+</body>
+</html>

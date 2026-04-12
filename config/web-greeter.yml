@@ -1,0 +1,23 @@
+branding:
+    background_images_dir: /usr/share/backgrounds
+    logo_image: /usr/share/web-greeter/themes/default/img/antergos-logo-user.png
+    user_image: /usr/share/web-greeter/themes/default/img/antergos.png
+
+greeter:
+    debug_mode: false
+    detect_theme_errors: true
+    screensaver_timeout: 0
+    secure_mode: true
+    theme: matrix
+    icon_theme:
+    time_language:
+
+layouts:
+    - us
+
+features:
+    battery: false
+    backlight:
+        enabled: false
+        value: 10
+        steps: 0

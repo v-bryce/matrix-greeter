@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Terminal
+Comment=Fullscreen terminal session
+Exec=/usr/local/bin/terminal-session.sh
+Type=Application
