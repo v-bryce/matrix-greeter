@@ -27,7 +27,7 @@ The login screen shows the matrix rain with a centered login box overlaid.
 ## Quick Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/matrix-greeter.git
+git clone https://github.com/v-bryce/matrix-greeter.git
 cd matrix-greeter
 sudo ./install.sh
 ```
