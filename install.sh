@@ -17,7 +17,7 @@ echo ""
 # 1. Install packages
 echo "[1/9] Installing packages..."
 apt update -qq
-apt install -y lightdm xterm
+apt install -y lightdm xterm x11-xserver-utils
 
 # 2. Install web-greeter
 echo "[2/9] Installing web-greeter..."
