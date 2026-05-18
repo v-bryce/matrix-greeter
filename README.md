@@ -1,21 +1,25 @@
 # Matrix LightDM Greeter
 
-A Matrix-style login screen for Ubuntu servers running LightDM, featuring falling Linux kernel source code in green-on-black with Cyrillic UI labels.
+A Matrix-style login screen for Ubuntu servers running LightDM. The falling rain can display Linux kernel C source code **or** Russian literary prose from *Война и мир* (War and Peace) by Tolstoy — switchable at any time from the login screen itself.
 
 Designed for headless servers that sit at a login prompt — gives them something to look at while you SSH in.
 
 ## Features
 
-- Falling Linux kernel source code (real C from `init/main.c` and `kernel/sched/core.c`)
+- **Three rain sources**, selectable live from the login screen:
+  - **К** — Linux kernel C source (`init/main.c`, `kernel/sched/core.c`) in classic Matrix green
+  - **В** — *Война и мир* in Russian Cyrillic (~1 000 lines of prose) in amber/gold
+  - **Б** — Both: alternates automatically every 20–45 seconds, colour changes on each switch
 - Cyrillic UI labels (ГРАНИЦА / Войти / пароль)
-- Adjustable rain speed and colours
+- Adjustable rain speed and colour palettes
 - Minimal terminal-only session (no full desktop required)
 - Anti-sleep/anti-blank configuration included
 - Clock display
 
 ## Screenshots
 
-The login screen shows the matrix rain with a centered login box overlaid.
+The login screen shows the matrix rain with a centred login box overlaid.  
+The source mode buttons (`К В Б`) appear at bottom-left next to the version label.
 
 ## Requirements
 
@@ -128,20 +132,71 @@ sudo systemctl start gdm3
 
 ## Customisation
 
-### Change colours
+### Source mode selector
 
-Edit `theme/index.html` — the main colour values are:
+Three small buttons appear at bottom-left of the login screen:
 
-- `#00cc33` — primary green (UI elements, text)
-- `#77dd88` — bright head of rain drops
-- `rgba(0, 204, 51, ...)` — green with varying opacity
+| Button | Label | Source | Rain colour |
+|--------|-------|--------|-------------|
+| К | Kernel | Linux kernel C (`init/main.c`, `kernel/sched/core.c`) | Green |
+| В | Война и мир | Tolstoy's *War and Peace* in Russian | Amber/gold |
+| Б | Оба (Both) | Alternates automatically every 20–45 s | Switches with source |
+
+Clicking any button takes effect immediately and resets the drops.
+
+### Colour palettes
+
+Each source uses its own colour pair, defined near the top of the script section in `theme/index.html`:
+
+```js
+const palette = {
+  kernel: { head: '#77dd88', trail: 'rgba(0, 204, 51, 0.6)' },
+  war:    { head: '#ffbb44', trail: 'rgba(204, 136, 0, 0.6)' },
+};
+```
+
+- `head` — the bright leading character of each falling column
+- `trail` — the dimmer character one step behind it
+
+To change the kernel rain to a cyan palette, for example:
+
+```js
+kernel: { head: '#44ddff', trail: 'rgba(0, 170, 204, 0.6)' },
+```
+
+### Both-mode switch interval
+
+In `theme/index.html`, find `scheduleBothSwitch`:
+
+```js
+var delay = (20 + Math.random() * 30) * 1000;
+```
+
+This gives a random interval between 20 and 50 seconds. Adjust the numbers to taste.
+
+### Adding or replacing source text
+
+`kernelSrc` and `warAndPeaceSrc` are JavaScript string arrays joined with `\n`.  
+The rain reads the combined string character by character, wrapping at the end.
+
+To add your own source, define a new array and register it in `setMode`:
+
+```js
+const mySource = [
+  'line one of your text',
+  'line two of your text',
+  // ...
+].join('\n');
+```
+
+Then add a new palette entry and a button in the HTML to call `setMode('mine')`.
 
 ### Change rain speed
 
 Adjust `frameInterval` in the script section (higher = slower):
 
 ```js
-var frameInterval = 55; // milliseconds between frames
+const frameInterval = 55; // milliseconds between frames
 ```
 
 ### Change hostname label
@@ -152,9 +207,27 @@ Edit the HTML directly:
 <div class="hostname" id="hostname">ГРАНИЦА</div>
 ```
 
-### Change language
+### Change UI language
 
-The UI labels are in the HTML — search for Войти, пароль, сессия, etc.
+The UI labels are in the HTML — search for `Войти`, `пароль`, `сессия`, etc.
+
+## How the rain works
+
+The canvas animation (`drawMatrix`) runs at the configured frame interval.  
+Each column tracks two state values:
+
+- `drops[i]` — the current vertical position (in character rows)
+- `offsets[i]` — the current character index into the active source string
+
+On every frame:
+
+1. A semi-transparent black rectangle is drawn over the canvas (`rgba(0,0,0,0.04)`), fading older characters.
+2. For each column, the character at `activeSource[offsets[i]]` is drawn at the column's current position in the head colour.
+3. The previous character is drawn one row above in the trail colour.
+4. `offsets[i]` advances by one (wraps at source length).
+5. When a column falls off the bottom of the screen, it resets to the top at a random position in the source string.
+
+Switching source (including the automatic switch in **Б** mode) calls `initDrops()`, which randomises all drop positions into the new source string, giving an immediate clean transition.
 
 ## Troubleshooting
 
@@ -266,13 +339,13 @@ gsettings set org.gnome.settings-daemon.plugins.power lid-close-battery-action '
 
 ### Login button not working
 
-Ensure the theme version is v5.0+. Key issues fixed across versions:
+Ensure the theme version is v6.0+. Key issues fixed across versions:
 
 - `lightdm` object is injected asynchronously — the theme must poll for it (not check once at load)
 - web-greeter uses `user.username` not `user.name`
 - Signal callbacks require `.connect()` registration
 - No Google Fonts import (greeter has no network) — must use local fonts only
-- No arrow functions or template literals (may get corrupted during copy/paste)
+- No arrow functions or template literals in older web-greeter builds — theme uses `var` and string concatenation
 
 ## Known Issues
 
@@ -288,6 +361,7 @@ Ensure the theme version is v5.0+. Key issues fixed across versions:
 - [web-greeter](https://github.com/JezerM/web-greeter) by JezerM
 - [LightDM](https://github.com/canonical/lightdm) by Canonical
 - Linux kernel source fragments from `init/main.c` and `kernel/sched/core.c`
+- *Война и мир* (War and Peace) by Лев Николаевич Толстой (Leo Tolstoy, 1869) — public domain
 
 ## License
 
